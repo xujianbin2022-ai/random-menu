@@ -70,8 +70,20 @@ body{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Helvetica Neue'
 .nutrition-item{text-align:center;padding:10px;background:#f9f9f9;border-radius:8px}
 .nutrition-item .value{font-size:16px;font-weight:600;color:var(--green)}
 .nutrition-item .label{font-size:11px;color:var(--text3);margin-top:2px}
-.xhs-link{display:block;padding:14px 16px;background:linear-gradient(135deg,#FF2442,#FF6B81);color:#fff;border-radius:12px;text-align:center;font-size:15px;font-weight:500;text-decoration:none;margin:16px 0}
-.xhs-link:active{opacity:.9}
+.xhs-btn{display:block;width:100%;padding:14px 16px;background:linear-gradient(135deg,#FF2442,#FF6B81);color:#fff;border-radius:12px;text-align:center;font-size:15px;font-weight:500;border:none;cursor:pointer;margin:16px 0;font-family:inherit}
+.xhs-btn:active{opacity:.9}
+.double-meal{background:linear-gradient(135deg,#fff8e1,#fff3e0);border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
+.double-meal .dm-title{font-size:16px;font-weight:700;color:#e65100;margin-bottom:4px}
+.double-meal .dm-sub{font-size:12px;color:#bf8c00;margin-bottom:12px}
+.dm-dish{border-radius:8px;margin-bottom:6px;cursor:pointer}
+.dm-dish:active{background:rgba(0,0,0,.05)}
+.dm-dish-row{display:flex;align-items:center;padding:6px 8px}
+.dm-dish-icon{font-size:16px;margin-right:8px;width:20px;text-align:center}
+.dm-dish-name{font-size:14px;font-weight:500;flex:1}
+.dm-dish-meta{font-size:12px;color:#bf8c00}
+.dm-summary{display:flex;gap:12px;margin-top:8px;padding-top:8px;border-top:1px dashed #ffe0b2;font-size:12px;color:#bf8c00}
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 20px;border-radius:20px;font-size:13px;z-index:300;max-width:80%;text-align:center;animation:toastIn .3s}
+@keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(20px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
 .cat-list{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .cat-item{padding:10px 16px;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);cursor:pointer;flex:1 0 calc(33% - 8px);text-align:center;font-size:13px;min-width:80px}
 .cat-item:active{background:#f0f0f0}
@@ -178,8 +190,37 @@ function getRandomDishByFilter(tags,count){
   let candidates=dishes;tags.forEach(tag=>{const tm=candidates.filter(d=>d.t&&d.t.includes(tag));const cm=candidates.filter(d=>d.c===tag);candidates=[...new Set([...tm,...cm])];if(candidates.length===0)candidates=dishes});return shuffle(candidates).slice(0,count)}
 function getCategoryIcon(cat){const m={'家常菜':'&#127857;','减脂餐':'&#129465;','面食':'&#127836;','甜品':'&#127856;','海鲜':'&#129424;','素食':'&#129382;','下饭菜':'&#127798;','汤品':'&#129475;','早餐':'&#127749;','午餐':'&#9728;&#65039;','晚餐':'&#127769;'};return m[cat]||'&#127858;'}
 function xhsLink(name){return 'https://www.xiaohongshu.com/search_result?keyword='+encodeURIComponent(name+' 做法')}
+function openXiaohongshu(name){
+  navigator.clipboard.writeText(name).catch(function(){});
+  var iframe=document.createElement('iframe');iframe.style.display='none';iframe.src='xiaohongshu://search?q='+encodeURIComponent(name+' 做法');
+  document.body.appendChild(iframe);
+  var timer=setTimeout(function(){
+    if(iframe.parentNode)iframe.remove();
+    window.open(xhsLink(name),'_blank');
+    showToast('未检测到小红书 App，菜名已复制，请自行打开小红书搜索');
+  },1500);
+  window.addEventListener('blur',function(){clearTimeout(timer);if(iframe.parentNode)iframe.remove();},{once:true})}
+function showToast(msg){var t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(function(){t.remove()},3000)}
+function getDoubleMeal(){
+  var mains=dishes.filter(function(d){return d.t&&(d.t.includes('下饭菜')||d.t.includes('肉类')||d.t.includes('家常菜'))&&!d.t.includes('素食')&&!d.t.includes('汤品')&&!d.t.includes('甜品')&&!d.t.includes('减脂餐')});
+  var sides=dishes.filter(function(d){return d.t&&(d.t.includes('素食')||d.t.includes('快手菜')||d.t.includes('减脂餐'))&&!d.t.includes('汤品')&&!d.t.includes('主食')});
+  var soups=dishes.filter(function(d){return d.t&&d.t.includes('汤品')});
+  var main=mains[Math.floor(Math.random()*mains.length)];
+  var side=sides[Math.floor(Math.random()*sides.length)];
+  var soup=soups[Math.floor(Math.random()*soups.length)];
+  var parseMin=function(s){return parseInt(s)||0};
+  var totalMin=[main,side,soup].filter(Boolean).reduce(function(a,d){return a+parseMin(d.du)},0);
+  return{main:main,side:side,soup:soup,totalMin:totalMin}}
+function renderDoubleMeal(){
+  var plan=getDoubleMeal();var el=document.getElementById('double-meal-section');if(!el)return;
+  if(!plan.main&&!plan.side&&!plan.soup){el.innerHTML='';return}
+  function dishHtml(d,icon){if(!d)return'';return'<div class="dm-dish" onclick="openDetail('+d.id+')"><div class="dm-dish-row"><span class="dm-dish-icon">'+icon+'</span><span class="dm-dish-name">'+d.n+'</span><span class="dm-dish-meta">'+d.du+' · '+d.d+'</span></div></div>'}
+  var html='<div class="double-meal"><div class="dm-title">今日双人餐推荐</div><div class="dm-sub">为二人搭配 · 口味互补</div>';
+  html+=dishHtml(plan.main,'🥩');html+=dishHtml(plan.side,'🥬');html+=dishHtml(plan.soup,'🥣');
+  html+='<div class="dm-summary"><span>&#9201; 总约'+plan.totalMin+'分钟</span><span>&#128100; 2人份</span><span>';
+  var scenario=['家常便饭','浪漫晚餐','温馨午餐','二人食光'][Math.floor(Math.random()*4)];
+  html+=scenario+'</span></div></div>';el.innerHTML=html}
 
-// ========== 存储 ==========
 function loadData(key,def){try{const v=localStorage.getItem('rm_'+key);return v?JSON.parse(v):def}catch(e){return def}}
 function saveData(key,val){try{localStorage.setItem('rm_'+key,JSON.stringify(val))}catch(e){}}
 
@@ -193,8 +234,8 @@ document.querySelectorAll('.tab').forEach(tab=>{tab.addEventListener('click',fun
 let currentDish=null;
 function renderHome(){
   const el=document.getElementById('view-home');
-  el.innerHTML='<div class="view-header">随机推荐</div><div class="view-sub">看看今天吃什么</div><div id="home-dish-card"><div class="loading">加载中...</div></div><button class="btn btn-primary btn-block" onclick="loadRandomDish()" style="margin-bottom:16px">换一道</button><div class="section-title">分类浏览</div><div id="home-categories"></div>';
-  loadRandomDish();renderCategories()}
+  el.innerHTML='<div id="double-meal-section"></div><div class="view-header">随机推荐</div><div class="view-sub">看看今天吃什么</div><div id="home-dish-card"><div class="loading">加载中...</div></div><button class="btn btn-primary btn-block" onclick="loadRandomDish()" style="margin-bottom:16px">换一道</button><div class="section-title">分类浏览</div><div id="home-categories"></div>';
+  loadRandomDish();renderCategories();renderDoubleMeal()}
 function loadRandomDish(){
   const d=getRandomDish(state.recentDishIds);if(!d)return;currentDish=d;state.recentDishIds.push(d.id);if(state.recentDishIds.length>20)state.recentDishIds.shift();addHistory(d.id);
   const el=document.getElementById('home-dish-card');if(!el)return;
@@ -237,7 +278,7 @@ function clearHistory(){state.historyIds=[];saveData('historyIds',[]);renderFav(
 
 // ========== 详情页 ==========
 let detailDishId=null;
-function openDetail(id){const d=getDishById(id);if(!d)return;detailDishId=d.id;addHistory(d.id);document.getElementById('detail-overlay').classList.add('open');document.getElementById('detail-title').textContent=d.n;document.getElementById('detail-collect-btn').textContent=isCollected(d.id)?'&#10084;&#65039;':'&#9825;';let ingHtml='';[{key:'main',label:'主料'},{key:'辅料',label:'辅料'},{key:'调料',label:'调料'}].forEach(s=>{const items=d.ig&&d.ig[s.key];if(!items||items.length===0)return;ingHtml+='<div style="margin-bottom:8px"><div style="font-size:13px;font-weight:500;margin-bottom:4px">'+s.label+'</div>';items.forEach(item=>{ingHtml+='<div class="ingredient-item"><span>'+item.name+'</span><span class="amount">'+item.amount+'</span></div>'});ingHtml+='</div>'});const body=document.getElementById('detail-body');body.innerHTML='<div class="section"><div class="desc-text">'+d.desc+'</div><div style="margin-top:8px;display:flex;gap:12px;font-size:13px;color:var(--text3)"><span>&#9201; '+d.du+'</span><span>&#128202; '+d.d+'</span><span>&#128100; '+d.s+'人份</span></div><div class="gap-8" style="margin-top:8px">'+(d.t||[]).map(t=>'<span class="tag">'+t+'</span>').join('')+'</div></div><a class="xhs-link" href="'+xhsLink(d.n)+'" target="_blank" rel="noopener">在小红书查看「'+d.n+'」做法</a><div class="section"><div class="section-title">食材清单</div>'+ingHtml+'</div>'+(d.nu?'<div class="section"><div class="section-title">营养信息</div><div class="nutrition-grid"><div class="nutrition-item"><div class="value">'+(d.nu.calories||'-')+'</div><div class="label">热量</div></div><div class="nutrition-item"><div class="value">'+(d.nu.protein||'-')+'</div><div class="label">蛋白质</div></div><div class="nutrition-item"><div class="value">'+(d.nu.fat||'-')+'</div><div class="label">脂肪</div></div><div class="nutrition-item"><div class="value">'+(d.nu.carbs||'-')+'</div><div class="label">碳水</div></div><div class="nutrition-item"><div class="value">'+(d.nu.fiber||'-')+'</div><div class="label">膳食纤维</div></div></div></div>':'')+'<div style="text-align:center;padding:20px 0"><button class="btn btn-outline btn-block" onclick="closeDetail()">&#8249; 返回</button></div>'}
+function openDetail(id){const d=getDishById(id);if(!d)return;detailDishId=d.id;addHistory(d.id);document.getElementById('detail-overlay').classList.add('open');document.getElementById('detail-title').textContent=d.n;document.getElementById('detail-collect-btn').textContent=isCollected(d.id)?'&#10084;&#65039;':'&#9825;';let ingHtml='';[{key:'main',label:'主料'},{key:'辅料',label:'辅料'},{key:'调料',label:'调料'}].forEach(s=>{const items=d.ig&&d.ig[s.key];if(!items||items.length===0)return;ingHtml+='<div style="margin-bottom:8px"><div style="font-size:13px;font-weight:500;margin-bottom:4px">'+s.label+'</div>';items.forEach(item=>{ingHtml+='<div class="ingredient-item"><span>'+item.name+'</span><span class="amount">'+item.amount+'</span></div>'});ingHtml+='</div>'});const body=document.getElementById('detail-body');body.innerHTML='<div class="section"><div class="desc-text">'+d.desc+'</div><div style="margin-top:8px;display:flex;gap:12px;font-size:13px;color:var(--text3)"><span>&#9201; '+d.du+'</span><span>&#128202; '+d.d+'</span><span>&#128100; '+d.s+'人份</span></div><div class="gap-8" style="margin-top:8px">'+(d.t||[]).map(t=>'<span class="tag">'+t+'</span>').join('')+'</div></div><button class="xhs-btn" onclick="openXiaohongshu(\''+d.n+'\')">打开小红书 App 查看做法</button><div class="section"><div class="section-title">食材清单</div>'+ingHtml+'</div>'+(d.nu?'<div class="section"><div class="section-title">营养信息</div><div class="nutrition-grid"><div class="nutrition-item"><div class="value">'+(d.nu.calories||'-')+'</div><div class="label">热量</div></div><div class="nutrition-item"><div class="value">'+(d.nu.protein||'-')+'</div><div class="label">蛋白质</div></div><div class="nutrition-item"><div class="value">'+(d.nu.fat||'-')+'</div><div class="label">脂肪</div></div><div class="nutrition-item"><div class="value">'+(d.nu.carbs||'-')+'</div><div class="label">碳水</div></div><div class="nutrition-item"><div class="value">'+(d.nu.fiber||'-')+'</div><div class="label">膳食纤维</div></div></div></div>':'')+'<div style="text-align:center;padding:20px 0"><button class="btn btn-outline btn-block" onclick="closeDetail()">&#8249; 返回</button></div>'}
 function closeDetail(){document.getElementById('detail-overlay').classList.remove('open')}
 function toggleCollectDetail(){if(!detailDishId)return;const c=toggleCollect(detailDishId);document.getElementById('detail-collect-btn').textContent=c?'&#10084;&#65039;':'&#9825;'}
 
